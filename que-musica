@@ -1,0 +1,101 @@
+#!/usr/bin/env python3
+"""Descobre que música está tocando no computador, num vídeo ou num link."""
+
+import argparse
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import reconhecer as rec  # noqa: E402
+
+
+def mostrar(musica):
+    print(f"\n♪ {musica['titulo']} - {musica['artista']}")
+    if musica.get("album"):
+        ano = f" ({musica['ano']})" if musica.get("ano") else ""
+        print(f"  Álbum:   {musica['album']}{ano}")
+    if "inicio" in musica:
+        duvida = ", pode ser engano" if musica["duvidosa"] else ""
+        print(f"  Aparece: {rec.relogio(musica['inicio'])} ({musica['trechos']} trecho(s){duvida})")
+    print(f"  YouTube: {musica['youtube']}")
+    print(f"  Spotify: {musica['spotify']}")
+
+
+def situacao(texto):
+    if sys.stderr.isatty():
+        print(f"\r\033[K{texto}", end="", file=sys.stderr, flush=True)
+
+
+def limpar_situacao():
+    situacao("")
+
+
+def notificar(titulo, texto):
+    try:
+        subprocess.run(
+            ["notify-send", "-a", "Que Música", "-i", "audio-x-generic", titulo, texto],
+            check=False,
+        )
+    except FileNotFoundError:
+        pass
+
+
+def main():
+    leitor = argparse.ArgumentParser(
+        prog="que-musica",
+        description="Descobre que música está tocando. Sem argumento, ouve o som do computador.",
+        epilog="Link sempre entre aspas simples: que-musica 'https://youtu.be/XXXX'",
+    )
+    leitor.add_argument("entrada", nargs="?", help="arquivo de vídeo ou áudio, ou link")
+    leitor.add_argument("-m", "--microfone", action="store_true", help="ouve o microfone")
+    leitor.add_argument("-n", "--notificar", action="store_true", help="avisa por notificação")
+    leitor.add_argument("-j", "--janela", action="store_true", help="abre a janela")
+    leitor.add_argument("-H", "--historico", action="store_true", help="últimas músicas achadas")
+    opcoes = leitor.parse_args()
+
+    if opcoes.janela:
+        import janela
+
+        return janela.abrir()
+    if opcoes.historico:
+        for item in rec.ler_historico():
+            print(f"{item['quando'][:16].replace('T', ' ')}  {item['titulo']} - {item['artista']}")
+        return 0
+
+    aviso = ""
+    try:
+        if opcoes.entrada:
+            musicas, aviso = rec.varrer(opcoes.entrada, avisar=situacao)
+        else:
+            musica = rec.ouvir(opcoes.microfone, avisar=situacao)
+            musicas = [musica] if musica else []
+    except rec.Erro as erro:
+        limpar_situacao()
+        print(erro, file=sys.stderr)
+        if opcoes.notificar:
+            notificar("Não deu para identificar", str(erro))
+        return 1
+    except KeyboardInterrupt:
+        limpar_situacao()
+        return 130
+
+    limpar_situacao()
+    for musica in musicas:
+        mostrar(musica)
+        rec.guardar(musica, opcoes.entrada or ("microfone" if opcoes.microfone else "computador"))
+    if aviso:
+        print(f"\n{aviso}", file=sys.stderr)
+    if not musicas:
+        print("Nenhuma música reconhecida.", file=sys.stderr)
+    if opcoes.notificar:
+        if musicas:
+            notificar(musicas[0]["titulo"], musicas[0]["artista"])
+        else:
+            notificar("Nenhuma música reconhecida", "Tente num trecho com menos fala.")
+    return 0 if musicas else 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
