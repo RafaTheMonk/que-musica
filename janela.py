@@ -71,7 +71,7 @@ class Busca(QObject):
             elif self.parada.is_set():
                 fim = "Parado."
             else:
-                fim = "Nenhuma música reconhecida. Tente num trecho com menos fala."
+                fim = "Nenhuma música reconhecida. Tente num trecho com mais refrão e menos fala."
         except rec.Erro as erro:
             fim = str(erro)
         except Exception as erro:  # a janela não pode ficar presa em "Ouvindo"
