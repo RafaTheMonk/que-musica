@@ -7,8 +7,11 @@ De código aberto, para Linux e Windows.
 
 <img src="docs/janela.png" width="420" alt="Janela do Que Música com uma música reconhecida">
 
-**Usou o programa ou aproveitou alguma parte do código? Deixa pelo menos uma estrela no repositório,
-é só clicar em Star lá em cima.**
+**Gostou? Deixa uma estrela ⭐** no botão Star, no alto desta página. Leva um segundo e ajuda mais gente
+a encontrar o projeto.
+
+**Like it? Give it a star ⭐** with the Star button at the top of this page. It takes a second and helps
+more people find the project.
 
 ## Instalar
 
