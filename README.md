@@ -5,6 +5,8 @@
 Descobre que música está tocando no computador, num arquivo de vídeo ou num link.
 De código aberto, para Linux e Windows.
 
+<img src="docs/janela.png" width="420" alt="Janela do Que Música com uma música reconhecida">
+
 ## Instalar
 
 Baixe na página de [versões](https://github.com/RafaTheMonk/que-musica/releases/latest).
