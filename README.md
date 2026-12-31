@@ -7,6 +7,9 @@ De código aberto, para Linux e Windows.
 
 <img src="docs/janela.png" width="420" alt="Janela do Que Música com uma música reconhecida">
 
+**Usou o programa ou aproveitou alguma parte do código? Deixa pelo menos uma estrela no repositório,
+é só clicar em Star lá em cima.**
+
 ## Instalar
 
 Baixe na página de [versões](https://github.com/RafaTheMonk/que-musica/releases/latest).
