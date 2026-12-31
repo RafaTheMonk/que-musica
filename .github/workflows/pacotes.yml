@@ -1,0 +1,82 @@
+name: pacotes
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths-ignore: ["**.md", "docs/**"]
+  pull_request:
+permissions:
+  contents: read
+env:
+  VERSAO: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v0.0.0' }}
+jobs:
+  testes:
+    strategy:
+      matrix:
+        os: [ubuntu-22.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt
+      - run: python -m unittest
+
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.12", cache: pip }
+      - name: Montar
+        shell: pwsh
+        run: ./empacotar/windows.ps1 $env:VERSAO.Substring(1)
+      - name: Instalar e provar
+        shell: pwsh
+        run: |
+          $i = Get-ChildItem saida\*.exe | Select-Object -First 1
+          Start-Process $i.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait
+          $p = "$env:LOCALAPPDATA\Programs\QueMusica"
+          python -X utf8 provas/prova.py "$p\que-musica.exe" "$p\QueMusicaJanela.exe"
+      - uses: actions/upload-artifact@v7
+        with: { name: windows, path: saida/*, retention-days: 3, compression-level: 0 }
+
+  linux:
+    runs-on: ubuntu-22.04 # a mais antiga disponível, para o pacote abrir em mais distribuições
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.12", cache: pip }
+      - run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy ffmpeg libegl1 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 \
+            libxcb-keysyms1 libxcb-shape0 libxcb-xinerama0
+      - run: ./empacotar/linux.sh "${VERSAO#v}"
+      - name: Provar
+        env: { APPIMAGE_EXTRACT_AND_RUN: "1", QT_QPA_PLATFORM: offscreen }
+        run: |
+          pip install yt-dlp
+          python provas/prova.py "$(ls "$PWD"/saida/*.AppImage)"
+      - uses: actions/upload-artifact@v7
+        with: { name: linux, path: saida/*, retention-days: 3, compression-level: 0 }
+
+  # Só o que passou nas provas chega ao rascunho de release.
+  publicar:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [testes, windows, linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { path: saida, merge-multiple: true }
+      - run: |
+          cd saida && sha256sum * > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" * --draft --title "Que Música ${GITHUB_REF_NAME#v}" --verify-tag
+        env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
