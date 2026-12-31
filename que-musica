@@ -2,13 +2,18 @@
 """Descobre que música está tocando no computador, num vídeo ou num link."""
 
 import argparse
-import subprocess
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import sistema  # noqa: E402
+
+sistema.preparar_pacote()
+
 import reconhecer as rec  # noqa: E402
+
+LARGURA = 60
 
 
 def mostrar(musica):
@@ -25,24 +30,16 @@ def mostrar(musica):
 
 def situacao(texto):
     if sys.stderr.isatty():
-        print(f"\r\033[K{texto}", end="", file=sys.stderr, flush=True)
+        print(f"\r{texto:{LARGURA}}\r{texto}", end="", file=sys.stderr, flush=True)
 
 
 def limpar_situacao():
     situacao("")
 
 
-def notificar(titulo, texto):
-    try:
-        subprocess.run(
-            ["notify-send", "-a", "Que Música", "-i", "audio-x-generic", titulo, texto],
-            check=False,
-        )
-    except FileNotFoundError:
-        pass
-
-
 def main():
+    for saida in (sys.stdout, sys.stderr):
+        saida.reconfigure(encoding="utf-8")  # no Windows, a saída redirecionada não aceita ♪
     leitor = argparse.ArgumentParser(
         prog="que-musica",
         description="Descobre que música está tocando. Sem argumento, ouve o som do computador.",
@@ -50,7 +47,10 @@ def main():
     )
     leitor.add_argument("entrada", nargs="?", help="arquivo de vídeo ou áudio, ou link")
     leitor.add_argument("-m", "--microfone", action="store_true", help="ouve o microfone")
-    leitor.add_argument("-n", "--notificar", action="store_true", help="avisa por notificação")
+    if sistema.WINDOWS:
+        leitor.set_defaults(notificar=False)
+    else:
+        leitor.add_argument("-n", "--notificar", action="store_true", help="avisa por notificação")
     leitor.add_argument("-j", "--janela", action="store_true", help="abre a janela")
     leitor.add_argument("-H", "--historico", action="store_true", help="últimas músicas achadas")
     opcoes = leitor.parse_args()
@@ -75,7 +75,7 @@ def main():
         limpar_situacao()
         print(erro, file=sys.stderr)
         if opcoes.notificar:
-            notificar("Não deu para identificar", str(erro))
+            sistema.notificar("Não deu para identificar", str(erro))
         return 1
     except KeyboardInterrupt:
         limpar_situacao()
@@ -91,9 +91,9 @@ def main():
         print("Nenhuma música reconhecida.", file=sys.stderr)
     if opcoes.notificar:
         if musicas:
-            notificar(musicas[0]["titulo"], musicas[0]["artista"])
+            sistema.notificar(musicas[0]["titulo"], musicas[0]["artista"])
         else:
-            notificar("Nenhuma música reconhecida", "Tente num trecho com menos fala.")
+            sistema.notificar("Nenhuma música reconhecida", "Tente num trecho com menos fala.")
     return 0 if musicas else 2
 
 

@@ -2,6 +2,7 @@
 
 import base64
 import struct
+import time
 import unittest
 import zlib
 from unittest import mock
@@ -9,6 +10,7 @@ from unittest import mock
 import numpy as np
 
 import reconhecer as rec
+import sistema
 from impressao import TAXA, achar_picos, assinatura
 
 
@@ -88,6 +90,74 @@ class Varredura(unittest.TestCase):
     def test_limite_sem_nada_achado_vira_erro(self):
         with self.assertRaises(rec.Erro):
             self.varrer(300, lambda s: None, limite=2)
+
+
+class GravadorFalso:
+    """Faz o papel da soundcard: um alto-falante que toca um tom constante."""
+
+    def __init__(self, erro=None):
+        self.erro, self.loopback = erro, None
+
+    def default_speaker(self):
+        return mock.Mock(id="caixa")
+
+    default_microphone = default_speaker
+
+    def get_microphone(self, _, include_loopback):
+        if self.erro:
+            raise self.erro
+        self.loopback = include_loopback
+        return self
+
+    def recorder(self, **_):
+        return self
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        return False
+
+    def record(self, numframes):
+        time.sleep(0.001)
+        return np.full((numframes, 1), 2.0, np.float32)
+
+
+class CapturaWindows(unittest.TestCase):
+    def gravar(self, falso, microfone=False):
+        with mock.patch.object(sistema, "_abrir_soundcard", lambda: falso):
+            with sistema._gravar_windows(microfone, TAXA) as ler:
+                return ler()
+
+    def test_ouve_a_saida_e_limita_o_volume(self):
+        falso = GravadorFalso()
+        som = self.gravar(falso)
+        self.assertTrue(falso.loopback)
+        self.assertEqual((som.dtype, len(som), som.max()), (np.int16, TAXA // 5, 32767))
+
+    def test_microfone_nao_usa_loopback(self):
+        falso = GravadorFalso()
+        self.gravar(falso, microfone=True)
+        self.assertFalse(falso.loopback)
+
+    def test_falha_do_dispositivo_vira_mensagem(self):
+        with self.assertRaisesRegex(rec.Erro, "não abriu"):
+            self.gravar(GravadorFalso(RuntimeError("sem dispositivo")))
+        with self.assertRaisesRegex(rec.Erro, "bloqueou o microfone"):
+            self.gravar(GravadorFalso(RuntimeError("Error 0x80070005")), microfone=True)
+
+
+class Link(unittest.TestCase):
+    def test_tenta_de_novo_so_quando_o_ytdlp_atualizou(self):
+        falha = mock.Mock(returncode=1, stderr="ERROR: quebrou")
+        for atualizou, vezes in ((True, 2), (False, 1)):
+            with (
+                mock.patch.object(rec, "rodar", return_value=falha) as rodar,
+                mock.patch.object(rec, "atualizar_ytdlp", return_value=atualizou),
+                self.assertRaisesRegex(rec.Erro, "quebrou"),
+            ):
+                rec.baixar_audio("https://exemplo.com", "/nao-existe")
+            self.assertEqual(rodar.call_count, vezes)
 
 
 if __name__ == "__main__":

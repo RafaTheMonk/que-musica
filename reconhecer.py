@@ -1,8 +1,6 @@
 """Captura do som, consulta ao catálogo e varredura de vídeos."""
 
 import json
-import os
-import subprocess
 import tempfile
 import time
 import urllib.error
@@ -15,11 +13,10 @@ from pathlib import Path
 import numpy as np
 
 from impressao import TAXA, assinatura
+from sistema import CACHE, DADOS, Erro, atualizar_ytdlp, ferramenta, gravar, rodar
 
 SERVICO = "https://amp.shazam.com/discovery/v5/pt/BR/android/-/tag"
 AGENTE = "QueMusica/1.0"
-DADOS = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "que-musica"
-CACHE = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "que-musica"
 HISTORICO = DADOS / "historico.jsonl"
 
 TRECHO = 12  # segundos de cada consulta
@@ -27,10 +24,6 @@ TENTATIVAS_AO_VIVO = (4, 8, 12, 16, 20)
 MAX_CONSULTAS = 30
 MINUTO = 60
 PAUSA = 1.5  # entre consultas, para não ser bloqueado por excesso
-
-
-class Erro(Exception):
-    """Falha com mensagem pronta para mostrar."""
 
 
 # ---------------------------------------------------------------- catálogo
@@ -104,58 +97,23 @@ def ler_resposta(dados):
 
 # ---------------------------------------------------------------- som ao vivo
 
-def saida_em_uso():
-    """Monitor da saída que está tocando, ou o da saída padrão."""
-    ambiente = {**os.environ, "LC_ALL": "C"}
-    try:
-        lista = subprocess.run(
-            ["pactl", "list", "short", "sinks"],
-            capture_output=True, text=True, env=ambiente, timeout=5,
-        ).stdout
-        padrao = subprocess.run(
-            ["pactl", "get-default-sink"],
-            capture_output=True, text=True, env=ambiente, timeout=5,
-        ).stdout.strip()
-    except (OSError, subprocess.TimeoutExpired):
-        return "@DEFAULT_MONITOR@"
-    tocando = [c[1] for c in (l.split("\t") for l in lista.splitlines()) if c[-1] == "RUNNING"]
-    if tocando and padrao not in tocando:
-        return tocando[0] + ".monitor"
-    return "@DEFAULT_MONITOR@"
-
-
 def ouvir(microfone=False, avisar=lambda texto: None, parar=lambda: False):
     """Ouve o som do computador até reconhecer. None se não achar."""
-    fonte = "@DEFAULT_SOURCE@" if microfone else saida_em_uso()
-    comando = [
-        "parec", "-d", fonte, "--raw", "--format=s16le", f"--rate={TAXA}",
-        "--channels=1", "--latency-msec=100", "--client-name=Que Música",
-    ]
-    try:
-        gravador = subprocess.Popen(comando, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-    except FileNotFoundError as erro:
-        raise Erro("Falta o comando parec (pacote libpulse).") from erro
-    som, mudo = bytearray(), True
-    try:
+    som, mudo = np.zeros(0, np.int16), True
+    with gravar(microfone, TAXA) as ler:
         for segundos in TENTATIVAS_AO_VIVO:
             avisar(f"Ouvindo... {segundos} s")
-            while len(som) < segundos * TAXA * 2:
+            while len(som) < segundos * TAXA:
                 if parar():
                     return None
-                pedaco = gravador.stdout.read(TAXA // 5 * 2)
-                if not pedaco:
-                    raise Erro("A captura de som parou. Confira a saída de áudio.")
-                som += pedaco
-            amostras = np.frombuffer(bytes(som), np.int16)[-TRECHO * TAXA :]
+                som = np.concatenate([som, ler()])
+            amostras = som[-TRECHO * TAXA :]
             if np.abs(amostras.astype(np.int32)).max() < 30:
                 continue
             mudo = False
             musica = consultar(amostras)
             if musica:
                 return musica
-    finally:
-        gravador.kill()
-        gravador.wait()
     if mudo:
         origem = "no microfone" if microfone else "no computador"
         raise Erro(f"Não chegou som nenhum {origem}. Deixe o vídeo tocando e tente de novo.")
@@ -171,10 +129,13 @@ def eh_link(texto):
 def abrir_audio(caminho):
     """Decodifica o áudio de qualquer arquivo que o ffmpeg abra."""
     comando = [
-        "ffmpeg", "-v", "error", "-nostdin", "-i", f"file:{caminho}", "-vn",
+        ferramenta("ffmpeg"), "-v", "error", "-nostdin", "-i", f"file:{caminho}", "-vn",
         "-ac", "1", "-ar", str(TAXA), "-f", "s16le", "-",
     ]
-    saida = subprocess.run(comando, capture_output=True)
+    try:
+        saida = rodar(comando)
+    except FileNotFoundError as erro:
+        raise Erro("Falta o ffmpeg para abrir arquivos e links.") from erro
     if not saida.stdout:
         raise Erro("Esse arquivo não tem áudio que dê para ler.")
     return np.frombuffer(saida.stdout[: len(saida.stdout) // 2 * 2], np.int16)
@@ -182,11 +143,14 @@ def abrir_audio(caminho):
 
 def baixar_audio(link, pasta):
     comando = [
-        "yt-dlp", "--quiet", "--no-warnings", "--no-playlist", "--playlist-items", "1",
+        ferramenta("yt-dlp"), "--quiet", "--no-warnings", "--no-playlist", "--playlist-items", "1",
         "-f", "ba/b", "-o", str(Path(pasta) / "audio.%(ext)s"), "--", link,
     ]
+    texto = {"text": True, "encoding": "utf-8", "errors": "replace"}
     try:
-        saida = subprocess.run(comando, capture_output=True, text=True)
+        saida = rodar(comando, **texto)
+        if saida.returncode and atualizar_ytdlp():
+            saida = rodar(comando, **texto)
     except FileNotFoundError as erro:
         raise Erro("Falta o yt-dlp para abrir links.") from erro
     arquivos = list(Path(pasta).glob("audio.*"))
