@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Que Música
+Comment=Descobre que música está tocando no computador ou num vídeo
+Exec=que-musica --janela
+Icon=que-musica
+Terminal=false
+Categories=AudioVideo;Audio;
+Keywords=shazam;musica;música;identificar;
