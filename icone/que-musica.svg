@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="fundo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff8a3d"/>
+      <stop offset="1" stop-color="#d6336c"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#fundo)"/>
+  <!-- Interrogação em que o ponto é a cabeça de uma nota musical -->
+  <path d="M88 92c0-28 20-46 46-46s46 18 46 43c0 34-40 38-40 72v18" fill="none" stroke="#fff" stroke-width="22" stroke-linecap="round"/>
+  <ellipse cx="118" cy="190" rx="36" ry="25" transform="rotate(-22 118 190)" fill="#fff"/>
+</svg>

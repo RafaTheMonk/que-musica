@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
 )
 
 import reconhecer as rec
+from sistema import RECURSOS
 
 CAPA = 96
 
@@ -147,7 +148,6 @@ class Janela(QWidget):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("Que Música")
-        self.setWindowIcon(QIcon.fromTheme("audio-x-generic"))
         self.setAcceptDrops(True)
         self.resize(520, 520)
         self.busca = None
@@ -261,6 +261,7 @@ def abrir():
     app = QApplication(sys.argv[:1])
     app.setApplicationName("Que Música")
     app.setDesktopFileName("que-musica")
+    app.setWindowIcon(QIcon(str(RECURSOS / "icone" / "que-musica.png")))
     janela = Janela()
     janela.show()
     janela.alternar()  # abriu, já está ouvindo
