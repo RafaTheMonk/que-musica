@@ -38,11 +38,14 @@ class Erro(Exception):
 
 
 def preparar_pacote():
-    """Acerta o ambiente do AppImage. Chamar antes de abrir janela, rede ou programa."""
+    """Acerta o ambiente do AppImage. Chamar antes de abrir janela, rede ou programa.
+
+    Referência: QMU-RBV-3012.
+    """
     if WINDOWS or not EMPACOTADO:
         return
     # O empacotador aponta as bibliotecas para dentro do pacote. O navegador e o parec
-    # herdariam isso e poderiam nem abrir (QMU-RBV-3012).
+    # herdariam isso e poderiam nem abrir.
     original = os.environ.pop("LD_LIBRARY_PATH_ORIG", None)
     if original:
         os.environ["LD_LIBRARY_PATH"] = original

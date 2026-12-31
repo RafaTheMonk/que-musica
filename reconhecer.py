@@ -240,6 +240,10 @@ def nome_unico(musica):
 
 
 def juntar(pontos, achados):
+    """Junta os trechos da mesma música e marca as duvidosas.
+
+    Uma andorinha só não faz refrão: trecho isolado, com outra música dominando, é suspeito.
+    """
     musicas = {}
     for indice in sorted(achados):
         musica = achados[indice]
@@ -248,7 +252,6 @@ def juntar(pontos, achados):
         nova = {**musica, "inicio": pontos[indice], "trechos": 0}
         musicas.setdefault(nome_unico(musica), nova)["trechos"] += 1
     lista = sorted(musicas.values(), key=lambda m: (-m["trechos"], m["inicio"]))
-    # Uma andorinha só não faz refrão: trecho isolado, com outra música dominando, é suspeito.
     for musica in lista:
         musica["duvidosa"] = musica["trechos"] == 1 and lista[0]["trechos"] > 2
     return lista
