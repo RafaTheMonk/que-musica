@@ -70,8 +70,9 @@ class Varredura(unittest.TestCase):
         self.assertLessEqual(len(consultas), 5)
 
     def test_acha_musica_curta_no_meio(self):
-        musicas, _, _ = self.varrer(300, lambda s: "b" if 100 <= s < 150 else None)
-        self.assertEqual([m["id"] for m in musicas], ["b"])
+        curta = "Baião da Ladeira do Pau Miúdo"
+        musicas, _, _ = self.varrer(300, lambda s: curta if 100 <= s < 150 else None)
+        self.assertEqual([m["id"] for m in musicas], [curta])
 
     def test_engano_isolado_sai_como_duvidoso(self):
         musicas, _, _ = self.varrer(130, lambda s: "vento" if s < 5 else "a")
