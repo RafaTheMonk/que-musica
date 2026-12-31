@@ -42,7 +42,8 @@ cada frequência, em passos de 7,8 Hz. São 125 fotografias por segundo.
 
 Um ponto só vira pico se for mais forte que os vizinhos em frequência e em tempo. Fala por cima,
 volume baixo e compressão mudam muita coisa no som, mas os pontos mais fortes costumam ficar no
-lugar. É por isso que a música é reconhecida no meio de um vídeo.
+lugar. O resto da música pode até se perder no barulho da feira, os picos ficam de pé. É por isso
+que ela é reconhecida no meio de um vídeo.
 
 ## 5. Assinatura
 

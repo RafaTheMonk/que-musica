@@ -42,7 +42,7 @@ def preparar_pacote():
     if WINDOWS or not EMPACOTADO:
         return
     # O empacotador aponta as bibliotecas para dentro do pacote. O navegador e o parec
-    # herdariam isso e poderiam nem abrir.
+    # herdariam isso e poderiam nem abrir (QMU-RBV-3012).
     original = os.environ.pop("LD_LIBRARY_PATH_ORIG", None)
     if original:
         os.environ["LD_LIBRARY_PATH"] = original
@@ -146,7 +146,10 @@ def _gravar_linux(microfone, taxa):
 
 @contextmanager
 def _gravar_windows(microfone, taxa):
-    """Grava numa linha separada, para não perder som enquanto o catálogo responde."""
+    """Grava numa linha separada, para não perder som enquanto o catálogo responde.
+
+    A fila faz o papel do balde embaixo da goteira: o som cai nela e ninguém precisa correr.
+    """
     fila, fim = queue.SimpleQueue(), threading.Event()
     linha = threading.Thread(target=_captar, args=(microfone, taxa, fila, fim), daemon=True)
     linha.start()

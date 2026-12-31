@@ -214,7 +214,10 @@ def varrer(entrada, avisar=lambda texto: None, parar=lambda: False):
 
 
 def percorrer(pontos, escutar, musica_em):
-    """Escuta um ponto por minuto e só detalha onde a música muda ou não foi achada."""
+    """Escuta um ponto por minuto e só detalha onde a música muda ou não foi achada.
+
+    Vai dividindo o intervalo, como quem acha a página abrindo o livro sempre no meio.
+    """
     if len(pontos) == 1:
         escutar(0)
         return
@@ -245,6 +248,7 @@ def juntar(pontos, achados):
         nova = {**musica, "inicio": pontos[indice], "trechos": 0}
         musicas.setdefault(nome_unico(musica), nova)["trechos"] += 1
     lista = sorted(musicas.values(), key=lambda m: (-m["trechos"], m["inicio"]))
+    # Uma andorinha só não faz refrão: trecho isolado, com outra música dominando, é suspeito.
     for musica in lista:
         musica["duvidosa"] = musica["trechos"] == 1 and lista[0]["trechos"] > 2
     return lista
